@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StreamHub — IPTV Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #080b12;
+      --surface:  #0e1320;
+      --surface2: #151c2e;
+      --surface3: #1a2338;
+      --border:   #1f2d45;
+      --border2:  #263550;
+      --accent:   #3b82f6;
+      --accent2:  #6366f1;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --yellow:   #f59e0b;
+      --purple:   #a855f7;
+      --cyan:     #06b6d4;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --muted2:   #94a3b8;
+      --r:8px; --r2:12px; --r3:16px;
+      --mono: 'JetBrains Mono', monospace;
+      --body: 'Inter', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar layout ── */
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 220px; flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: fixed; top: 0; left: 0; height: 100vh;
+      z-index: 50; transition: transform .3s;
+    }
+    .sidebar-brand {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-name {
+      font-size: 1.15rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-sub { font-size: .7rem; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+    .sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+    .nav-section { margin-bottom: 20px; }
+    .nav-label {
+      font-size: .65rem; color: var(--muted); text-transform: uppercase;
+      letter-spacing: .08em; padding: 0 8px; margin-bottom: 6px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px; border-radius: var(--r); cursor: pointer;
+      font-size: .85rem; color: var(--muted2); transition: all .18s;
+      border: 1px solid transparent; margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active {
+      background: rgba(59,130,246,.15);
+      border-color: rgba(59,130,246,.3);
+      color: var(--accent);
+    }
+    .nav-icon { font-size: 1rem; width: 20px; text-align: center; }
+
+    .sidebar-footer {
+      padding: 14px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .status-dot {
+      display: inline-block; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--green);
+      animation: pulse-dot 2s infinite;
+      margin-right: 6px;
+    }
+    @keyframes pulse-dot {
+      0%,100%{ box-shadow: 0 0 0 0 rgba(34,197,94,.5); }
+      50%{ box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+    }
+    .status-text { font-size: .72rem; color: var(--muted2); }
+
+    /* ── Main content ── */
+    .main { margin-left: 220px; flex: 1; padding: 28px 28px; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px; gap: 16px;
+    }
+    .page-title { font-size: 1.4rem; font-weight: 700; }
+    .page-sub   { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    /* ── Stat cards ── */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 14px; margin-bottom: 26px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r2);
+      padding: 16px 18px;
+      transition: border-color .2s, transform .2s;
+    }
+    .card:hover { border-color: var(--border2); transform: translateY(-2px); }
+    .card-val {
+      font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      font-family: var(--mono); color: var(--accent); line-height: 1;
+    }
+    .card-val.g { color: var(--green); }
+    .card-val.r { color: var(--red); }
+    .card-val.y { color: var(--yellow); }
+    .card-val.p { color: var(--purple); }
+    .card-val.c { color: var(--cyan); }
+    .card-lbl { font-size: .73rem; color: var(--muted); margin-top: 6px; }
+    .card-trend { font-size: .68rem; margin-top: 4px; color: var(--muted); }
+
+    /* ── Sections ── */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r2);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: .92rem; font-weight: 600; color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title .icon { font-size: 1rem; }
+
+    /* ── Panels ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 18px; border-radius: var(--r); border: none;
+      font-family: var(--body); font-size: .85rem; font-weight: 500;
+      cursor: pointer; transition: all .18s; text-decoration: none;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-success { background: #166534; color: #4ade80; border: 1px solid #166534; }
+    .btn-success:hover { background: #15803d; }
+    .btn-danger  { background: #7f1d1d; color: #fca5a5; border: 1px solid #7f1d1d; }
+    .btn-danger:hover  { background: #991b1b; }
+    .btn-purple { background: #4c1d95; color: #c4b5fd; border: 1px solid #4c1d95; }
+    .btn-purple:hover { background: #5b21b6; }
+    .btn-ghost {
+      background: var(--surface2); color: var(--muted2);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+
+    /* ── Progress bar ── */
+    .progress-track {
+      background: var(--surface3); border-radius: 99px; height: 6px;
+      overflow: hidden; margin: 10px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      border-radius: 99px;
+      transition: width .6s cubic-bezier(.4,0,.2,1);
+      width: 0%;
+    }
+    .progress-fill.green { background: linear-gradient(90deg, #166534, var(--green)); }
+
+    /* ── Phase badge ── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 12px; border-radius: 99px; font-size: .72rem; font-weight: 600;
+      border: 1px solid;
+    }
+    .badge.idle    { background: var(--surface2); color: var(--muted); border-color: var(--border); }
+    .badge.running { background: rgba(59,130,246,.1); color: var(--accent); border-color: var(--accent); animation: blink-badge 1.4s infinite; }
+    .badge.done    { background: rgba(34,197,94,.1); color: var(--green); border-color: var(--green); }
+    .badge.stopped { background: rgba(245,158,11,.1); color: var(--yellow); border-color: var(--yellow); }
+    @keyframes blink-badge { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+    /* ── Hit feed ── */
+    #hitFeed {
+      max-height: 360px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .hit-row {
+      display: grid; grid-template-columns: 1fr auto auto;
+      align-items: center; gap: 10px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 9px 12px;
+      animation: slide-in .22s ease;
+    }
+    @keyframes slide-in {
+      from { opacity:0; transform: translateX(-8px); }
+      to   { opacity:1; transform: none; }
+    }
+    .hit-name { font-size: .83rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hit-group {
+      font-size: .68rem; font-weight: 600; padding: 2px 8px; border-radius: 4px;
+      white-space: nowrap;
+    }
+    .hit-group.Sports       { background: rgba(239,68,68,.15);  color: #fca5a5; }
+    .hit-group.News         { background: rgba(245,158,11,.15); color: #fcd34d; }
+    .hit-group.Entertainment{ background: rgba(168,85,247,.15); color: #d8b4fe; }
+    .hit-group.General      { background: rgba(99,102,241,.15); color: #a5b4fc; }
+    .hit-group.Kids         { background: rgba(6,182,212,.15);  color: #67e8f9; }
+    .hit-group.Music        { background: rgba(236,72,153,.15); color: #f9a8d4; }
+    .hit-group.Religious    { background: rgba(34,197,94,.15);  color: #86efac; }
+    .hit-group.Documentary  { background: rgba(249,115,22,.15); color: #fdba74; }
+    .hit-score { font-family: var(--mono); font-size: .68rem; color: var(--muted); }
+
+    /* ── File log ── */
+    #fileLog {
+      max-height: 180px; overflow-y: auto;
+      font-family: var(--mono); font-size: .72rem; color: var(--muted);
+    }
+    .log-ok   { color: var(--green); }
+    .log-err  { color: var(--red); }
+    .log-info { color: var(--yellow); }
+    .log-line { padding: 2px 0; border-bottom: 1px solid var(--surface2); }
+
+    /* ── Source table ── */
+    .stbl { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    .stbl th {
+      text-align: left; color: var(--muted); padding: 8px 10px;
+      border-bottom: 1px solid var(--border); font-weight: 500;
+    }
+    .stbl td { padding: 7px 10px; border-bottom: 1px solid var(--surface2); }
+    .stbl tr:hover td { background: var(--surface2); }
+    .pill-ok  { background: rgba(34,197,94,.1);  color: var(--green); border-radius: 4px; padding: 2px 7px; font-size: .7rem; font-weight: 600; }
+    .pill-err { background: rgba(239,68,68,.1);  color: var(--red);   border-radius: 4px; padding: 2px 7px; font-size: .7rem; font-weight: 600; }
+
+    /* ── Download pill links ── */
+    .pill-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted2); border-radius: 99px;
+      padding: 5px 14px; font-size: .78rem; text-decoration: none;
+      transition: all .18s;
+    }
+    .pill-link:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── Scheduler status ── */
+    .sched-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .sched-item {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 12px 14px;
+    }
+    .sched-label { font-size: .72rem; color: var(--muted); margin-bottom: 4px; }
+    .sched-val { font-size: .85rem; font-family: var(--mono); color: var(--text); }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+    /* ── Messages ── */
+    .msg { min-height: 1.2rem; font-size: .82rem; margin-top: 8px; }
+    .msg.ok   { color: var(--green); }
+    .msg.err  { color: var(--red); }
+    .msg.info { color: var(--yellow); }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 16px; }
+      .mobile-toggle { display: flex; }
+    }
+    .mobile-toggle {
+      display: none; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 8px 10px; cursor: pointer; color: var(--text);
+    }
+
+    pre {
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
+      padding: 12px; font-size: .72rem; font-family: var(--mono);
+      overflow-x: auto; color: var(--muted2); max-height: 280px; overflow-y: auto;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Transition overlay for tab switches */
+    .panel { animation: fade-in .2s ease; }
+    @keyframes fade-in { from {opacity:0; transform:translateY(4px);} to {opacity:1; transform:none;} }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ═══ SIDEBAR ════════════════════════════════════════════════════════════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-name">📡 StreamHub</div>
+      <div class="brand-sub">IPTV Server v4</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Fetch Engines</div>
+        <div class="nav-item active" id="nav-search"   onclick="switchTab('search')">
+          <span class="nav-icon">🔍</span> GitHub Search
+        </div>
+        <div class="nav-item" id="nav-github" onclick="switchTab('github')">
+          <span class="nav-icon">🗄️</span> Repo Sources
+        </div>
+        <div class="nav-item" id="nav-original" onclick="switchTab('original')">
+          <span class="nav-icon">📥</span> Arabic Sources
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Tools</div>
+        <div class="nav-item" id="nav-scheduler" onclick="switchTab('scheduler')">
+          <span class="nav-icon">⏰</span> 24/7 Schedule
+        </div>
+        <div class="nav-item" onclick="window.open('/tv.html?src=github','_blank')">
+          <span class="nav-icon">📺</span> Watch TV
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Playlists</div>
+        <div class="nav-item" onclick="window.open('/github.m3u')">
+          <span class="nav-icon">✅</span> github.m3u
+        </div>
+        <div class="nav-item" onclick="window.open('/search.m3u')">
+          <span class="nav-icon">🔎</span> search.m3u
+        </div>
+        <div class="nav-item" onclick="window.open('/index.m3u')">
+          <span class="nav-icon">📋</span> index.m3u
+        </div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div><span class="status-dot"></span><span class="status-text" id="sideStatus">Server online</span></div>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ════════════════════════════════════════════════════════════════ -->
+  <main class="main">
+    <div class="topbar">
+      <button class="mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <div>
+        <div class="page-title" id="pageTitle">🔍 GitHub Raw Search</div>
+        <div class="page-sub"  id="pageSub">Search all public .m3u/.m3u8 files on GitHub and check streams live</div>
+      </div>
+      <div class="topbar-right">
+        <span class="badge idle" id="globalBadge">idle</span>
+        <a class="btn btn-ghost" href="/tv.html?src=github" target="_blank">📺 Watch</a>
+      </div>
+    </div>
+
+    <!-- ═══════════════ SEARCH PANEL ═══════════════ -->
+    <div class="panel active" id="panel-search">
+      <div class="cards">
+        <div class="card"><div class="card-val y" id="s-pages">0</div><div class="card-lbl">Pages Searched</div></div>
+        <div class="card"><div class="card-val"   id="s-files">0</div><div class="card-lbl">Files Found</div></div>
+        <div class="card"><div class="card-val c" id="s-fetched">0</div><div class="card-lbl">Files Fetched</div></div>
+        <div class="card"><div class="card-val"   id="s-channels">0</div><div class="card-lbl">Channels Parsed</div></div>
+        <div class="card"><div class="card-val"   id="s-unique">0</div><div class="card-lbl">Unique URLs</div></div>
+        <div class="card"><div class="card-val g" id="s-active">0</div><div class="card-lbl">✅ Working Streams</div></div>
+        <div class="card"><div class="card-val r" id="s-dead">0</div><div class="card-lbl">❌ Dead Streams</div></div>
+        <div class="card"><div class="card-val p" id="s-elapsed">0s</div><div class="card-lbl">Elapsed</div></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title"><span class="icon">⚙️</span> Controls</div>
+          <span class="badge idle" id="phaseBadge">idle</span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn btn-success" id="btnStart" onclick="startSearch()">🔍 Start Search</button>
+          <button class="btn btn-danger"  id="btnStop"  onclick="stopSearch()" disabled>⏹ Stop</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+        <div class="msg info" id="smsg"></div>
+        <p style="font-size:.75rem;color:var(--muted);margin-top:8px">
+          Searches GitHub code API for <strong>Arabic, sports &amp; news</strong> .m3u/.m3u8 files.
+          Set <code>GITHUB_TOKEN</code> in <code>.env</code> for higher rate limits.
+        </p>
+      </div>
+
+      <div class="section" id="checkSection" style="display:none">
+        <div class="section-head">
+          <div class="section-title"><span class="icon">🔄</span> Stream Check Progress</div>
+          <span style="font-family:var(--mono);font-size:.85rem;color:var(--accent)" id="checkPct">0%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill green" id="checkFill"></div></div>
+        <div style="font-size:.78rem;color:var(--muted);margin-top:4px" id="checkCount">0 / 0 checked</div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title">
+            <span class="icon">✅</span> Live Working Streams
+            <span style="background:rgba(34,197,94,.15);color:var(--green);border-radius:99px;padding:2px 10px;font-size:.7rem;font-weight:700" id="hitBadge">0</span>
+          </div>
+        </div>
+        <div id="hitFeed"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:12px"><span class="icon">📂</span> File Fetch Log</div>
+        <div id="fileLog"></div>
+      </div>
+
+      <div class="section" id="searchLinks" style="display:none">
+        <div class="section-title" style="margin-bottom:14px"><span class="icon">📥</span> Download &amp; Watch</div>
+        <div class="pill-links">
+          <a class="pill-link" href="/search.m3u">✅ Working (search.m3u)</a>
+          <a class="pill-link" href="/search-dead.m3u">💀 Dead (search-dead.m3u)</a>
+          <a class="pill-link" href="/api/search-stats">📊 Report JSON</a>
+        </div>
+        <div style="margin-top:14px">
+          <a class="btn btn-success" href="/tv.html?src=search" target="_blank">📺 Watch Now</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ GITHUB REPO PANEL ═══════════════ -->
+    <div class="panel" id="panel-github">
+      <div class="cards">
+        <div class="card"><div class="card-val y" id="g-repos">—</div><div class="card-lbl">Repos</div></div>
+        <div class="card"><div class="card-val"   id="g-fetched">—</div><div class="card-lbl">Fetched</div></div>
+        <div class="card"><div class="card-val c" id="g-kept">—</div><div class="card-lbl">Quality Kept</div></div>
+        <div class="card"><div class="card-val"   id="g-unique">—</div><div class="card-lbl">Unique</div></div>
+        <div class="card"><div class="card-val g" id="g-active">—</div><div class="card-lbl">Working</div></div>
+        <div class="card"><div class="card-val r" id="g-dead">—</div><div class="card-lbl">Dead</div></div>
+        <div class="card"><div class="card-val y" id="g-ratio">—</div><div class="card-lbl">Active %</div></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:14px"><span class="icon">📥</span> Playlists</div>
+        <div class="pill-links">
+          <a class="pill-link" href="/github.m3u">✅ Working (github.m3u)</a>
+          <a class="pill-link" href="/github-dead.m3u">💀 Dead</a>
+          <a class="pill-link" href="/api/github-sources">🗂 Sources JSON</a>
+          <a class="pill-link" href="/api/github-stats">📊 Report JSON</a>
+        </div>
+        <div style="margin-top:14px">
+          <a class="btn btn-purple" href="/tv.html?src=github" target="_blank">📺 Watch GitHub Channels</a>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title"><span class="icon">⚙️</span> Actions</div>
+          <span class="msg" id="gmsg"></span>
+        </div>
+        <button class="btn btn-success" id="btnGH" onclick="triggerGH()">🗄️ Fetch All Repos + Check Streams</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:12px"><span class="icon">📋</span> Source Status</div>
+        <div id="ghTableWrap"><p style="color:var(--muted);font-size:.82rem">Run a fetch to see per-source results.</p></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ ORIGINAL / ARABIC PANEL ═══════════════ -->
+    <div class="panel" id="panel-original">
+      <div class="cards">
+        <div class="card"><div class="card-val g" id="o-active">—</div><div class="card-lbl">Working</div></div>
+        <div class="card"><div class="card-val r" id="o-dead">—</div><div class="card-lbl">Dead</div></div>
+        <div class="card"><div class="card-val y" id="o-change">—</div><div class="card-lbl">Net Change</div></div>
+        <div class="card"><div class="card-val c" id="o-elapsed">—</div><div class="card-lbl">Last Duration</div></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:14px"><span class="icon">📥</span> Playlists</div>
+        <div class="pill-links">
+          <a class="pill-link" href="/index.m3u">✅ Arabic Active</a>
+          <a class="pill-link" href="/dead.m3u">💀 Dead</a>
+          <a class="pill-link" href="/api/stats">📊 Report JSON</a>
+        </div>
+        <div style="margin-top:14px">
+          <a class="btn btn-success" href="/tv.html?src=index" target="_blank">📺 Watch Arabic Channels</a>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title"><span class="icon">⚙️</span> Manual Update</div>
+          <span class="msg" id="omsg"></span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-success" id="btnUpdate" onclick="triggerUpdate()">📥 Fetch Arabic Sources</button>
+          <button class="btn btn-ghost"   id="btnPlaylist" onclick="triggerPlaylist()">🔀 Rebuild Playlist</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:10px"><span class="icon">📊</span> Last Report</div>
+        <pre id="originalReport">{ "message": "No report yet — run an update." }</pre>
+      </div>
+    </div>
+
+    <!-- ═══════════════ SCHEDULER PANEL ═══════════════ -->
+    <div class="panel" id="panel-scheduler">
+      <div class="section">
+        <div class="section-head">
+          <div class="section-title"><span class="icon">♻️</span> 24/7 Continuous Mode</div>
+          <span class="badge running">active</span>
+        </div>
+        <p style="font-size:.83rem;color:var(--muted2);margin-bottom:16px">
+          The server automatically fetches and checks streams around the clock.
+          Arabic / sports sources update every <strong>6 hours</strong>;
+          GitHub repo sources every <strong>8 hours</strong>.
+          Dead streams are recharged from fresh sources on each cycle.
+        </p>
+        <div class="sched-grid" id="schedGrid">
+          <div class="sched-item"><div class="sched-label">Last IPTV Update</div><div class="sched-val" id="schLastUpdate">—</div></div>
+          <div class="sched-item"><div class="sched-label">Next IPTV Update</div><div class="sched-val" id="schNextUpdate">—</div></div>
+          <div class="sched-item"><div class="sched-label">Last GitHub Fetch</div><div class="sched-val" id="schLastGithub">—</div></div>
+          <div class="sched-item"><div class="sched-label">Next GitHub Fetch</div><div class="sched-val" id="schNextGithub">—</div></div>
+          <div class="sched-item"><div class="sched-label">Update Running</div><div class="sched-val" id="schUpdRun">—</div></div>
+          <div class="sched-item"><div class="sched-label">GitHub Running</div><div class="sched-val" id="schGhRun">—</div></div>
+          <div class="sched-item"><div class="sched-label">Total Cycles</div><div class="sched-val" id="schCycles">—</div></div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-success" onclick="triggerUpdate();triggerGH()">▶ Force Update All Now</button>
+          <button class="btn btn-ghost"   onclick="loadSchedulerStatus()">🔄 Refresh Status</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title" style="margin-bottom:10px"><span class="icon">📋</span> Environment Config</div>
+        <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Set these in <code>.env</code> to customise the schedule:</p>
+        <pre>UPDATE_INTERVAL_HOURS=6       # Arabic/sports update interval
+GITHUB_INTERVAL_HOURS=8       # GitHub repo fetch interval
+UPDATE_ON_START=true          # Run update on server start
+GITHUB_FETCH_ON_START=true    # Run GitHub fetch on server start
+GITHUB_TOKEN=your_token_here  # For higher GitHub API rate limits</pre>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   Tab switching
+═══════════════════════════════════════════════════════ */
+const TABS = {
+  search:    { title:'🔍 GitHub Raw Search',  sub:'Search all public .m3u/.m3u8 on GitHub and check each stream live' },
+  github:    { title:'🗄️ Repo Sources',       sub:'Fetch from curated Arabic/sports GitHub repos + stream health check' },
+  original:  { title:'📥 Arabic Sources',     sub:'Fetch Arabic & sports streams from direct M3U sources' },
+  scheduler: { title:'⏰ 24/7 Schedule',      sub:'Continuous auto-update keeps your playlist fresh around the clock' },
+};
+
+function switchTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  document.getElementById('nav-' + id)?.classList.add('active');
+  const t = TABS[id];
+  if (t) {
+    document.getElementById('pageTitle').textContent = t.title;
+    document.getElementById('pageSub').textContent   = t.sub;
+  }
+  if (id === 'original')  loadOriginalStats();
+  if (id === 'github')    loadGithubStats();
+  if (id === 'scheduler') loadSchedulerStatus();
+}
+
+/* ═══════════════════════════════════════════════════════
+   GitHub Raw Search (SSE)
+═══════════════════════════════════════════════════════ */
+let sse = null, startTs = 0, elapsedTimer = null;
+
+function startSearch() {
+  fetch('/api/search/start', { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok) { setMsg('smsg', d.message, 'err'); return; }
+      setMsg('smsg', 'Search started…', 'info');
+      document.getElementById('btnStart').disabled = true;
+      document.getElementById('btnStop').disabled  = false;
+      document.getElementById('searchLinks').style.display = 'none';
+      document.getElementById('hitFeed').innerHTML = '';
+      document.getElementById('fileLog').innerHTML = '';
+      startTs = Date.now();
+      elapsedTimer = setInterval(() => {
+        document.getElementById('s-elapsed').textContent = fmtElapsed(Date.now() - startTs);
+      }, 1000);
+      connectSSE();
+    });
+}
+
+function stopSearch() {
+  fetch('/api/search/stop', { method: 'POST' })
+    .then(r => r.json())
+    .then(d => setMsg('smsg', d.message, d.ok ? 'info' : 'err'));
+}
+
+function connectSSE() {
+  if (sse) { sse.close(); sse = null; }
+  sse = new EventSource('/api/search/stream');
+
+  sse.addEventListener('init', e => {
+    const d = JSON.parse(e.data);
+    if (d.running) {
+      document.getElementById('btnStart').disabled = true;
+      document.getElementById('btnStop').disabled  = false;
+      setBadge('running', 'running');
+    }
+  });
+
+  sse.addEventListener('phase', e => {
+    const { phase } = JSON.parse(e.data);
+    setBadge('running', phase);
+    setMsg('smsg', '📡 Phase: ' + phase, 'info');
+    if (phase === 'check') {
+      document.getElementById('checkSection').style.display = 'block';
+    }
+  });
+
+  sse.addEventListener('page', e => {
+    const d = JSON.parse(e.data);
+    el('s-pages').textContent   = d.page;
+    el('s-files').textContent   = d.filesQueued || d.itemsThisPage || 0;
+    el('progFill').style.width  = Math.min(100, d.page * 10) + '%';
+  });
+
+  sse.addEventListener('file_start', e => {
+    const d = JSON.parse(e.data);
+    addLog('fileLog', `⬇ ${d.repo} → ${d.path}`, 'info');
+  });
+
+  sse.addEventListener('file_done', e => {
+    const d = JSON.parse(e.data);
+    el('s-fetched').textContent  = parseInt(el('s-fetched').textContent || 0) + 1;
+    el('s-channels').textContent = parseInt(el('s-channels').textContent || 0) + (d.channels || 0);
+    const cls = d.ok ? 'ok' : 'err';
+    addLog('fileLog', (d.ok ? '✅' : '❌') + ' ' + d.repo + ' → ' + d.channels + ' ch', cls);
+  });
+
+  sse.addEventListener('hit', e => {
+    const d = JSON.parse(e.data);
+    el('s-unique').textContent = parseInt(el('s-unique').textContent || 0) + 1;
+    addHit(d);
+    const cnt = parseInt(el('hitBadge').textContent || 0) + 1;
+    el('hitBadge').textContent = cnt;
+  });
+
+  sse.addEventListener('check_prog', e => {
+    const d = JSON.parse(e.data);
+    const pct = d.total ? Math.round((d.checked / d.total) * 100) : 0;
+    el('checkPct').textContent  = pct + '%';
+    el('checkCount').textContent= d.checked + ' / ' + d.total + ' checked';
+    el('checkFill').style.width = pct + '%';
+    el('s-active').textContent  = d.active;
+    el('s-dead').textContent    = d.dead;
+  });
+
+  sse.addEventListener('done', e => {
+    const d = JSON.parse(e.data);
+    clearInterval(elapsedTimer);
+    setBadge('done', 'done');
+    setMsg('smsg', '✅ Done! ' + d.stats?.activeStreams + ' working streams found.', 'ok');
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('btnStop').disabled  = true;
+    document.getElementById('searchLinks').style.display = 'block';
+    sse.close();
+  });
+
+  sse.addEventListener('stopped', () => {
+    clearInterval(elapsedTimer);
+    setBadge('stopped', 'stopped');
+    setMsg('smsg', '⏹ Search stopped.', 'info');
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('btnStop').disabled  = true;
+    sse.close();
+  });
+
+  sse.addEventListener('status', e => {
+    const d = JSON.parse(e.data);
+    if (!d.running) {
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnStop').disabled  = true;
+    }
+  });
+
+  sse.onerror = () => { console.warn('[SSE] connection error'); };
+}
+
+function addHit(d) {
+  const feed = el('hitFeed');
+  const row  = document.createElement('div');
+  row.className = 'hit-row';
+  const grp = d.group || 'General';
+  row.innerHTML = `
+    <div class="hit-name" title="${d.url}">${d.name || 'Unknown'}</div>
+    <span class="hit-group ${grp}">${grp}</span>
+    <span class="hit-score">${d.score || ''}</span>
+  `;
+  feed.insertBefore(row, feed.firstChild);
+  if (feed.children.length > 200) feed.removeChild(feed.lastChild);
+}
+
+function addLog(id, text, cls) {
+  const el2 = el(id);
+  const line = document.createElement('div');
+  line.className = 'log-line log-' + cls;
+  line.textContent = text;
+  el2.insertBefore(line, el2.firstChild);
+  if (el2.children.length > 100) el2.removeChild(el2.lastChild);
+}
+
+/* ═══════════════════════════════════════════════════════
+   GitHub repo sources
+═══════════════════════════════════════════════════════ */
+async function triggerGH() {
+  setMsg('gmsg', '⏳ Fetching all repos…', 'info');
+  el('btnGH').disabled = true;
+  try {
+    await fetch('/api/github-fetch', { method: 'POST' });
+    setMsg('gmsg', '✅ Fetch started (runs in background).', 'ok');
+    setTimeout(loadGithubStats, 3000);
+  } catch { setMsg('gmsg', '❌ Request failed.', 'err'); }
+  setTimeout(() => { el('btnGH').disabled = false; }, 3000);
+}
+
+async function loadGithubStats() {
+  try {
+    const r = await fetch('/api/github-stats');
+    const d = await r.json();
+    if (d.message) return;
+    el('g-repos').textContent   = d.sources?.total || '—';
+    el('g-fetched').textContent = d.channels?.fetched || '—';
+    el('g-kept').textContent    = d.channels?.fetched || '—';
+    el('g-unique').textContent  = d.channels?.unique  || '—';
+    el('g-active').textContent  = d.channels?.active  || '—';
+    el('g-dead').textContent    = d.channels?.dead    || '—';
+    el('g-ratio').textContent   = d.channels?.activeRatio || '—';
+
+    // Source table
+    if (d.sources?.detail?.length) {
+      let html = '<table class="stbl"><thead><tr><th>Source</th><th>Repo</th><th>Fetched</th><th>Kept</th><th>Status</th></tr></thead><tbody>';
+      for (const s of d.sources.detail) {
+        const cls = s.error ? 'pill-err' : 'pill-ok';
+        const stat = s.error ? '❌ ' + s.error : '✅ ok';
+        html += `<tr><td>${s.label}</td><td style="color:var(--muted);font-size:.75rem">${s.repo || ''}</td>
+          <td style="font-family:var(--mono)">${s.fetched ?? '—'}</td>
+          <td style="font-family:var(--mono)">${s.kept ?? s.count ?? '—'}</td>
+          <td><span class="${cls}">${stat}</span></td></tr>`;
+      }
+      html += '</tbody></table>';
+      el('ghTableWrap').innerHTML = html;
+    }
+  } catch {}
+}
+
+/* ═══════════════════════════════════════════════════════
+   Original / Arabic sources
+═══════════════════════════════════════════════════════ */
+async function triggerUpdate() {
+  setMsg('omsg', '⏳ Fetching…', 'info');
+  el('btnUpdate').disabled = true;
+  try {
+    await fetch('/api/update', { method: 'POST' });
+    setMsg('omsg', '✅ Update started (runs in background).', 'ok');
+    setTimeout(loadOriginalStats, 3000);
+  } catch { setMsg('omsg', '❌ Failed.', 'err'); }
+  setTimeout(() => { el('btnUpdate').disabled = false; }, 3000);
+}
+
+async function triggerPlaylist() {
+  setMsg('omsg', '⏳ Rebuilding…', 'info');
+  el('btnPlaylist').disabled = true;
+  try {
+    await fetch('/api/generate-playlist', { method: 'POST' });
+    setMsg('omsg', '✅ Playlist rebuild started.', 'ok');
+  } catch { setMsg('omsg', '❌ Failed.', 'err'); }
+  setTimeout(() => { el('btnPlaylist').disabled = false; }, 2000);
+}
+
+async function loadOriginalStats() {
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    if (d.message) return;
+    el('o-active').textContent  = d.after?.active   ?? '—';
+    el('o-dead').textContent    = d.after?.dead      ?? '—';
+    el('o-change').textContent  = (d.netChange >= 0 ? '+' : '') + (d.netChange ?? '—');
+    el('o-elapsed').textContent = d.elapsedSeconds ? d.elapsedSeconds + 's' : '—';
+    el('originalReport').textContent = JSON.stringify(d, null, 2);
+  } catch {}
+}
+
+/* ═══════════════════════════════════════════════════════
+   Scheduler status
+═══════════════════════════════════════════════════════ */
+async function loadSchedulerStatus() {
+  try {
+    const r = await fetch('/api/scheduler-status');
+    const d = await r.json();
+    el('schLastUpdate').textContent = d.lastUpdate ? fmtDate(d.lastUpdate) : '—';
+    el('schNextUpdate').textContent = d.nextUpdate ? fmtDate(d.nextUpdate) : '—';
+    el('schLastGithub').textContent = d.lastGithub ? fmtDate(d.lastGithub) : '—';
+    el('schNextGithub').textContent = d.nextGithub ? fmtDate(d.nextGithub) : '—';
+    el('schUpdRun').textContent     = d.updateRunning ? '🔄 yes' : '—';
+    el('schGhRun').textContent      = d.githubRunning ? '🔄 yes' : '—';
+    el('schCycles').textContent     = d.cycleCount ?? '—';
+  } catch {}
+}
+
+/* ═══════════════════════════════════════════════════════
+   Utils
+═══════════════════════════════════════════════════════ */
+function el(id) { return document.getElementById(id); }
+
+function setBadge(state, label) {
+  ['phaseBadge','globalBadge'].forEach(id => {
+    const b = el(id);
+    if (!b) return;
+    b.className = 'badge ' + state;
+    b.textContent = label;
+  });
+}
+
+function setMsg(id, text, cls) {
+  const m = el(id);
+  if (!m) return;
+  m.className = 'msg ' + cls;
+  m.textContent = text;
+}
+
+function fmtElapsed(ms) {
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60);
+  return m + 'm ' + (s % 60) + 's';
+}
+
+function fmtDate(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  } catch { return iso; }
+}
+
+/* ── Reconnect SSE on load if search is running ── */
+window.addEventListener('load', () => {
+  connectSSE();
+  loadGithubStats();
+});
+setInterval(loadSchedulerStatus, 30_000);
+</script>
+</body>
+</html>
